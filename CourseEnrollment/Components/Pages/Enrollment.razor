@@ -1,0 +1,208 @@
+﻿@page "/enrollment"
+@using CourseEnrollment.Shared.Models
+@using CourseEnrollment.Shared.Services
+@inject UserSession Session
+@inject NavigationManager Nav
+@inject StudentService StudentService
+@inject CourseService CourseService
+@inject EnrollmentService EnrollmentService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@rendermode InteractiveServer
+
+<MudContainer MaxWidth="MaxWidth.ExtraExtraLarge">
+    @if (Session.CurrentUser == null)
+    {
+        <MudPaper Class="pa-8 text-center" Elevation="3">
+            <MudText Typo="Typo.h5" Color="Color.Warning">
+                <MudIcon Icon="@Icons.Material.Filled.Warning" Class="mr-2" />
+                You must be logged in
+            </MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" 
+                      Href="/login" Class="mt-4">
+                Go to Login
+            </MudButton>
+        </MudPaper>
+    }
+    else
+    {
+        <MudGrid>
+            <MudItem xs="12">
+                <MudPaper Class="d-flex align-items-center pa-4" Elevation="1" Style="justify-content: space-between;">
+                    <div>
+                        <MudText Typo="Typo.h4">
+                            <MudIcon Icon="@Icons.Material.Filled.Handshake" Class="mr-2" />
+                            Welcome, @Session.CurrentUser.Name
+                        </MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            @Session.CurrentUser.Email
+                        </MudText>
+                    </div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" 
+                              OnClick="Logout" StartIcon="@Icons.Material.Filled.Logout">
+                        Logout
+                    </MudButton>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudPaper Class="pa-4" Elevation="2">
+                    <MudText Typo="Typo.h5" Class="mb-4">
+                        <MudIcon Icon="@Icons.Material.Filled.School" Color="Color.Primary" Class="mr-2" />
+                        Available Courses
+                    </MudText>
+                    
+                    <MudStack>
+                        @foreach (var c in allCourses)
+                        {
+                            var isEnrolled = EnrollmentService.IsStudentEnrolled(Session.CurrentUser.Id, c.Id);
+                            var enrollmentCount = EnrollmentService.GetCourseEnrollmentCount(c.Id);
+                            
+                            <MudPaper Class="pa-4" Elevation="0" Outlined="true">
+                                <MudGrid>
+                                    <MudItem xs="12" sm="8">
+                                        <MudText Typo="Typo.h6">@c.Title</MudText>
+                                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                            @c.Description
+                                        </MudText>
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Info" Class="mt-2">
+                                            <MudIcon Icon="@Icons.Material.Filled.Group" Size="Size.Small" />
+                                            @enrollmentCount students enrolled
+                                        </MudChip>
+                                    </MudItem>
+                                    <MudItem xs="12" sm="4" Class="d-flex align-center justify-end">
+                                        @if (isEnrolled)
+                                        {
+                                            <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" />
+                                                Enrolled
+                                            </MudChip>
+                                        }
+                                        else
+                                        {
+                                            <MudButton Variant="Variant.Filled" Color="Color.Success" 
+                                                      OnClick="() => Enroll(c.Id)"
+                                                      StartIcon="@Icons.Material.Filled.AddCircle">
+                                                Enroll
+                                            </MudButton>
+                                        }
+                                    </MudItem>
+                                </MudGrid>
+                            </MudPaper>
+                        }
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudPaper Class="pa-4" Elevation="2">
+                    <MudText Typo="Typo.h5" Class="mb-4">
+                        <MudIcon Icon="@Icons.Material.Filled.Book" Color="Color.Secondary" Class="mr-2" />
+                        My Enrollments
+                    </MudText>
+
+                    @if (myEnrollments.Count == 0)
+                    {
+                        <MudPaper Class="pa-8 text-center" Elevation="0" Outlined="true">
+                            <MudIcon Icon="@Icons.Material.Filled.Book" Size="Size.Large" Color="Color.Secondary" />
+                            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="mt-2">
+                                No enrollments yet. Browse available courses to get started!
+                            </MudText>
+                        </MudPaper>
+                    }
+                    else
+                    {
+                        <MudTable Items="myEnrollments" Hover="true" Striped="true" Outlined="true">
+                            <HeaderContent>
+                                <MudTh>Course</MudTh>
+                                <MudTh>Enrolled Date</MudTh>
+                                <MudTh>Action</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="Course">
+                                    <MudText Typo="Typo.body2">@context.Course?.Title</MudText>
+                                </MudTd>
+                                <MudTd DataLabel="Enrolled">
+                                    <MudChip T="DateTime" Size="Size.Small" Color="Color.Primary">
+                                        @context.EnrolledAt.ToString("MMM dd, yyyy")
+                                    </MudChip>
+                                </MudTd>
+                                <MudTd DataLabel="Action">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Error" 
+                                              Size="Size.Small" OnClick="() => Deregister(context.Id)"
+                                              StartIcon="@Icons.Material.Filled.Delete">
+                                        Drop
+                                    </MudButton>
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+</MudContainer>
+
+@code {
+    private List<Course> allCourses = new();
+    private List<EnrollmentRecord> myEnrollments = new();
+
+    protected override void OnInitialized()
+    {
+        if (Session.CurrentUser == null)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        LoadData();
+    }
+
+    private void LoadData()
+    {
+        allCourses = CourseService.GetAllCourses();
+        myEnrollments = EnrollmentService.GetStudentEnrollments(Session.CurrentUser!.Id);
+    }
+
+    private async void Enroll(int courseId)
+    {
+        var (success, message) = EnrollmentService.Enroll(Session.CurrentUser!.Id, courseId);
+        if (success)
+        {
+            Snackbar.Add("Successfully enrolled in course!", Severity.Success);
+            LoadData();
+        }
+        else
+        {
+            Snackbar.Add($"Enrollment error: {message}", Severity.Error);
+        }
+    }
+
+    private async void Deregister(int enrollmentId)
+    {
+        bool? confirm = await DialogService.ShowMessageBox(
+            "Confirm Drop",
+            "Are you sure you want to drop this course?",
+            yesText: "Drop Course", cancelText: "Cancel");
+
+        if (confirm == true)
+        {
+            var (success, message) = EnrollmentService.Deregister(enrollmentId, Session.CurrentUser!.Id);
+            if (success)
+            {
+                Snackbar.Add("Course dropped successfully", Severity.Success);
+                LoadData();
+            }
+            else
+            {
+                Snackbar.Add($"Deregister error: {message}", Severity.Error);
+            }
+        }
+    }
+
+    private void Logout()
+    {
+        Session.CurrentUser = null;
+        Nav.NavigateTo("/login");
+    }
+}

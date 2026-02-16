@@ -1,0 +1,252 @@
+﻿@page "/user-management"
+@using CourseEnrollment.Shared.Models
+@using CourseEnrollment.Shared.Services
+@using MudBlazor
+@inject UserSession Session
+@inject NavigationManager Nav
+@inject StudentService StudentService
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    @if (Session.CurrentUser == null)
+    {
+        <MudPaper Class="pa-8 text-center">
+            <MudText Typo="Typo.h5">You must be logged in</MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/login" Class="mt-4">Go to Login</MudButton>
+        </MudPaper>
+    }
+    else
+    {
+        <MudPaper Elevation="3" Class="pa-8">
+            <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-6">
+                <MudIcon Icon="@Icons.Material.Filled.AccountCircle" Class="mr-2" />
+                Profile Settings
+            </MudText>
+
+            <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary" Class="mb-4">
+                Update your personal information
+            </MudText>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-4">@errorMessage</MudAlert>
+            }
+
+            @if (!string.IsNullOrEmpty(successMessage))
+            {
+                <MudAlert Severity="Severity.Success" Class="mb-4">@successMessage</MudAlert>
+            }
+
+            <MudTextField @bind-Value="name"
+                          Label="Full Name"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Required="true"
+                          RequiredError="Full name is required"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Badge"
+                          Class="mb-4" />
+
+            <MudTextField @bind-Value="email"
+                          Label="Email"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Required="true"
+                          RequiredError="Email is required"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Email"
+                          Class="mb-4" />
+
+            <MudTextField @bind-Value="username"
+                          Label="Username"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Required="true"
+                          RequiredError="Username is required"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Person"
+                          Class="mb-4" />
+
+            <MudDivider Class="my-6" />
+            <MudText Typo="Typo.h6" Class="mb-4">Change Password (Optional)</MudText>
+
+            <MudTextField @bind-Value="currentPassword"
+                          Label="Current Password"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Lock"
+                          InputType="InputType.Password"
+                          Class="mb-4" />
+
+            <MudTextField @bind-Value="newPassword"
+                          Label="New Password"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Key"
+                          InputType="InputType.Password"
+                          Class="mb-4" />
+
+            <MudTextField @bind-Value="confirmPassword"
+                          Label="Confirm New Password"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Key"
+                          InputType="InputType.Password"
+                          Class="mb-4" />
+
+            <MudGrid Class="mt-6">
+                <MudItem xs="6">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               FullWidth="true"
+                               OnClick="HandleUpdate"
+                               Disabled="isUpdating"
+                               StartIcon="@Icons.Material.Filled.Save">
+                        @(isUpdating ? "Updating..." : "Save Changes")
+                    </MudButton>
+                </MudItem>
+                <MudItem xs="6">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               FullWidth="true"
+                               OnClick="Cancel"
+                               StartIcon="@Icons.Material.Filled.Cancel">
+                        Cancel
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private string name = string.Empty;
+    private string email = string.Empty;
+    private string username = string.Empty;
+    private string currentPassword = string.Empty;
+    private string newPassword = string.Empty;
+    private string confirmPassword = string.Empty;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+    private bool isUpdating = false;
+
+    protected override void OnInitialized()
+    {
+        if (Session.CurrentUser == null)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        // Load current user data
+        name = Session.CurrentUser.Name;
+        email = Session.CurrentUser.Email;
+        username = Session.CurrentUser.Username;
+    }
+
+    private async void HandleUpdate()
+    {
+        try
+        {
+            errorMessage = string.Empty;
+            successMessage = string.Empty;
+
+            // Basic validation
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(username))
+            {
+                errorMessage = "All fields are required";
+                return;
+            }
+
+            // Validate email format
+            if (!IsValidEmail(email))
+            {
+                errorMessage = "Please enter a valid email address";
+                return;
+            }
+
+            // Validate passwords if attempting to change
+            if (!string.IsNullOrWhiteSpace(newPassword))
+            {
+                if (string.IsNullOrWhiteSpace(currentPassword))
+                {
+                    errorMessage = "Current password is required to set a new password";
+                    return;
+                }
+
+                if (newPassword != confirmPassword)
+                {
+                    errorMessage = "New passwords do not match";
+                    return;
+                }
+
+                if (newPassword.Length < 6)
+                {
+                    errorMessage = "New password must be at least 6 characters long";
+                    return;
+                }
+            }
+
+            isUpdating = true;
+            StateHasChanged();
+
+            // Call the service to update user
+            var (success, message, updatedStudent) = StudentService.UpdateUser(
+                Session.CurrentUser!.Id,
+                name,
+                username,
+                email,
+                currentPassword,
+                newPassword
+            );
+
+            if (success && updatedStudent != null)
+            {
+                // Update session with new user data
+                Session.CurrentUser = updatedStudent;
+                successMessage = "Profile updated successfully!";
+                Snackbar.Add("Your profile has been updated", Severity.Success);
+
+                // Clear password fields
+                currentPassword = string.Empty;
+                newPassword = string.Empty;
+                confirmPassword = string.Empty;
+            }
+            else
+            {
+                errorMessage = message;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"An error occurred: {ex.Message}";
+        }
+        finally
+        {
+            isUpdating = false;
+            StateHasChanged();
+        }
+    }
+
+    private bool IsValidEmail(string email)
+    {
+        try
+        {
+            var addr = new System.Net.Mail.MailAddress(email);
+            return addr.Address == email;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Nav.NavigateTo("/enrollment");
+    }
+}

@@ -1,0 +1,126 @@
+﻿@page "/register"
+@using MudBlazor
+@using CourseEnrollment.Shared.Models
+@using CourseEnrollment.Shared.Services
+@inject UserSession Session
+@inject NavigationManager Nav
+@inject StudentService StudentService
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    <MudPaper Elevation="3" Class="pa-8">
+        <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.AppRegistration" Color="Color.Success" Class="mr-2" />
+            Create Account
+        </MudText>
+
+        <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary" Class="mb-4">
+            Join us to start your learning journey
+        </MudText>
+
+        <MudAlert Severity="Severity.Error" Class="mb-4" 
+                  Visible="@(!string.IsNullOrEmpty(errorMessage))">
+            @errorMessage
+        </MudAlert>
+
+        <MudAlert Severity="Severity.Success" Class="mb-4" 
+                  Visible="@(!string.IsNullOrEmpty(successMessage))">
+            @successMessage
+        </MudAlert>
+
+        <MudForm>
+            <MudTextField @bind-Value="name" 
+                         Label="Full Name" 
+                         For="@(() => name)"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         Required="true"
+                         RequiredError="Full name is required"
+                         Adornment="Adornment.Start"
+                         AdornmentIcon="@Icons.Material.Filled.Badge"
+                         Class="mb-4" />
+
+            <MudTextField @bind-Value="email" 
+                         Label="Email" 
+                         For="@(() => email)"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         Required="true"
+                         RequiredError="Email is required"
+                         Adornment="Adornment.Start"
+                         AdornmentIcon="@Icons.Material.Filled.Email"
+                         Class="mb-4" />
+
+            <MudTextField @bind-Value="username" 
+                         Label="Username" 
+                         For="@(() => username)"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         Required="true"
+                         RequiredError="Username is required"
+                         Adornment="Adornment.Start"
+                         AdornmentIcon="@Icons.Material.Filled.Person"
+                         Class="mb-4" />
+
+            <MudTextField @bind-Value="password" 
+                         Label="Password" 
+                         For="@(() => password)"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         Required="true"
+                         RequiredError="Password is required"
+                         Adornment="Adornment.Start"
+                         AdornmentIcon="@Icons.Material.Filled.Key"
+                         InputType="InputType.Password" />
+
+            <MudButton Variant="Variant.Filled" 
+                      Color="Color.Success" 
+                      Size="Size.Large"
+                      FullWidth="true"
+                      OnClick="HandleRegister"
+                      Class="mt-6"
+                      StartIcon="@Icons.Material.Filled.AppRegistration"
+                      Disabled="@(!string.IsNullOrEmpty(successMessage))">
+                Register
+            </MudButton>
+
+            <MudText Align="Align.Center" Class="mt-4">
+                Already have an account? 
+                <MudLink Href="/login">Login here</MudLink>
+            </MudText>
+        </MudForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string name = string.Empty;
+    private string email = string.Empty;
+    private string username = string.Empty;
+    private string password = string.Empty;
+    private string errorMessage = string.Empty;
+    private string successMessage = string.Empty;
+
+    private async void HandleRegister()
+    {
+        errorMessage = string.Empty;
+        successMessage = string.Empty;
+
+        var (success, message, student) = StudentService.Register(name, username, password, email);
+
+        if (success && student != null)
+        {
+            successMessage = "Registration successful! Logging you in...";
+            Session.CurrentUser = student;
+
+            Snackbar.Add($"Welcome, {student.Name}! Your account has been created.", Severity.Success);
+
+            await Task.Delay(1500);
+            Nav.NavigateTo("/enrollment");
+        }
+        else
+        {
+            errorMessage = message;
+        }
+    }
+}

@@ -1,0 +1,96 @@
+﻿@page "/login"
+@using MudBlazor
+@using CourseEnrollment.Shared.Models
+@using CourseEnrollment.Shared.Services
+@inject UserSession Session
+@inject NavigationManager Nav
+@inject StudentService StudentService
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+    <MudPaper Elevation="3" Class="pa-8">
+        <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-6">
+            <MudIcon Icon="@Icons.Material.Filled.Login" Color="Color.Primary" Class="mr-2" />
+            Welcome Back
+        </MudText>
+
+        <MudText Typo="Typo.body2" Align="Align.Center" Color="Color.Secondary" Class="mb-4">
+            Please login to access your courses
+        </MudText>
+
+        <MudAlert Severity="Severity.Error" Class="mb-4" 
+                  Visible="@(!string.IsNullOrEmpty(errorMessage))">
+            @errorMessage
+        </MudAlert>
+
+        <MudForm>
+            <MudTextField @bind-Value="username" 
+                         Label="Username" 
+                         For="@(() => username)"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         Required="true"
+                         RequiredError="Username is required"
+                         Adornment="Adornment.Start"
+                         AdornmentIcon="@Icons.Material.Filled.Person"
+                         Class="mb-4" />
+
+            <MudTextField @bind-Value="password" 
+                         Label="Password" 
+                         For="@(() => password)"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         Required="true"
+                         RequiredError="Password is required"
+                         Adornment="Adornment.Start"
+                         AdornmentIcon="@Icons.Material.Filled.Lock"
+                         InputType="InputType.Password" />
+
+            <MudButton Variant="Variant.Filled" 
+                      Color="Color.Primary" 
+                      Size="Size.Large"
+                      FullWidth="true"
+                      OnClick="HandleLogin"
+                      Class="mt-6"
+                      StartIcon="@Icons.Material.Filled.Login">
+                Login
+            </MudButton>
+
+            <MudText Align="Align.Center" Class="mt-4">
+                Don't have an account? 
+                <MudLink Href="/register">Register here</MudLink>
+            </MudText>
+        </MudForm>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string username = string.Empty;
+    private string password = string.Empty;
+    private string errorMessage = string.Empty;
+
+    private void HandleLogin()
+    {
+        errorMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+        {
+            errorMessage = "Please enter both username and password";
+            return;
+        }
+
+        var (success, message, student) = StudentService.Login(username, password);
+
+        if (success && student != null)
+        {
+            Session.CurrentUser = student;
+            Snackbar.Add($"Welcome back, {student.Name}!", Severity.Success);
+            Nav.NavigateTo("/enrollment");
+        }
+        else
+        {
+            errorMessage = message;
+        }
+    }
+}
